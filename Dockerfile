@@ -34,3 +34,13 @@ RUN npm install && npm install -g nodemon
 COPY --from=dependencies /usr/src/app/node_modules node_modules
 # define CMD
 CMD [ "npm", "run", "start-server" ]
+
+# Patch lw.comm-server (external npm module) to also detect rebranded GRBL
+# firmwares, e.g. the Longer 5 (10W) which reports "SimpleLaser 1.1h":
+# - accept banners matching /^(Grbl|SimpleLaser)\s*\d/ instead of only indexOf('Grbl') === 0
+# - extract the version anywhere in the banner instead of a fixed substr(5, 4) offset
+RUN sed -i \
+      -e "s#data.indexOf('Grbl') === 0#/^(Grbl\|SimpleLaser)\\\\s*\\\\d/.test(data)#g" \
+      -e "s#fVersion = data.substr(5, 4);#fVersion = (data.match(/[0-9]+\\\\.[0-9]+[a-zA-Z]?/) \|\| ['', 'unknown'])[1];#g" \
+      node_modules/lw.comm-server/server.js \
+ && grep -q SimpleLaser node_modules/lw.comm-server/server.js
